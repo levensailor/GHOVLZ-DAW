@@ -1,5 +1,6 @@
 #include "app/Platform.h"
 #include "audio/AudioIO.h"
+#include "core/Paths.h"
 #include "engine/Engine.h"
 #include "host/PluginHost.h"
 #include "midi/MidiIO.h"
@@ -15,35 +16,12 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
-
 namespace fs = std::filesystem;
 
 namespace {
 
-fs::path exeDir() {
-#if defined(_WIN32)
-    wchar_t buf[4096];
-    DWORD n = GetModuleFileNameW(nullptr, buf, 4096);
-    if (n == 0)
-        return fs::current_path();
-    return fs::path(buf).parent_path();
-#else
-    std::error_code ec;
-    auto p = fs::canonical("/proc/self/exe", ec);
-    if (ec)
-        return fs::current_path();
-    return p.parent_path();
-#endif
-}
-
 fs::path findBundle() {
-    fs::path dir = exeDir();
+    fs::path dir = ghovlz::executableDir();
     for (int up = 0; up < 5 && !dir.empty(); ++up) {
         std::error_code ec;
         if (fs::exists(dir, ec)) {

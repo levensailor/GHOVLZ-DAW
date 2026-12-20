@@ -1,3 +1,4 @@
+#include "core/Paths.h"
 #include "engine/Engine.h"
 #include "host/PluginHost.h"
 #include "model/Edit.h"
@@ -22,6 +23,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <unistd.h>
 #else
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -31,17 +34,7 @@
 namespace fs = std::filesystem;
 using namespace ghovlz;
 
-static fs::path exeDir() {
-#if defined(_WIN32)
-    wchar_t buf[4096];
-    const DWORD n = GetModuleFileNameW(nullptr, buf, 4096);
-    if (n == 0)
-        return fs::current_path();
-    return fs::path(buf).parent_path();
-#else
-    return fs::canonical("/proc/self/exe").parent_path();
-#endif
-}
+static fs::path exeDir() { return executableDir(); }
 
 static fs::path findUp(const std::string& name) {
     fs::path dir = exeDir();
@@ -282,6 +275,9 @@ TEST_CASE("STB-02 and STB-03 save the edit and ignore a missing id") {
 }
 
 TEST_CASE("HOST-07 the gain view is a native child and resizes") {
+#if defined(__APPLE__)
+    SKIP("macOS does not host NSView plug-in editors yet");
+#else
     const fs::path gain = findUp("GHOVLZ Test Gain.vst3");
     REQUIRE(fs::exists(gain));
     PluginHost host;
@@ -453,6 +449,7 @@ TEST_CASE("HOST-07 the gain view is a native child and resizes") {
         XFree(kids);
     XDestroyWindow(display, parent);
     XCloseDisplay(display);
+#endif
 #endif
 }
 

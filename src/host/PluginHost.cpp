@@ -873,6 +873,8 @@ bool PluginHost::openEditor(Device& device, void* parent, EditorAttach& out, std
     created->release();
 #if defined(_WIN32)
     const char* platform = Steinberg::kPlatformTypeHWND;
+#elif defined(__APPLE__)
+    const char* platform = Steinberg::kPlatformTypeNSView;
 #else
     const char* platform = Steinberg::kPlatformTypeX11EmbedWindowID;
 #endif

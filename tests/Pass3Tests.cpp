@@ -1,5 +1,6 @@
 #include "audio/AppSettings.h"
 #include "audio/AsioConvert.h"
+#include "core/Paths.h"
 #include "core/RtGuard.h"
 #include "dsp/Devices.h"
 #include "engine/Engine.h"
@@ -32,17 +33,7 @@
 namespace fs = std::filesystem;
 using namespace ghovlz;
 
-static fs::path exeDir() {
-#if defined(_WIN32)
-    wchar_t buf[4096];
-    const DWORD n = GetModuleFileNameW(nullptr, buf, 4096);
-    if (n == 0)
-        return fs::current_path();
-    return fs::path(buf).parent_path();
-#else
-    return fs::canonical("/proc/self/exe").parent_path();
-#endif
-}
+static fs::path exeDir() { return executableDir(); }
 
 static fs::path findUp(const std::string& name) {
     fs::path dir = exeDir();

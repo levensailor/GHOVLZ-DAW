@@ -7,6 +7,8 @@
 
 #include "ui/Canvas.h"
 
+#include "core/Paths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -89,7 +91,7 @@ Image loadImageRgba(const std::string& path) {
 class SoftwareCanvas final : public Canvas {
 public:
     SoftwareCanvas(int w, int h) : w_(w), h_(h), px_(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 0) {
-        const std::string assets = GHOVLZ_ASSETS_DIR;
+        const std::string assets = assetsDir();
         // Linux bundles OFL faces. Windows DirectWrite uses Segoe UI and Bahnschrift;
         // these files are the same metrics-ish fallback if this canvas runs there.
         regular_ = loadFont(assets + "/fonts/SourceSans3-Regular.ttf");

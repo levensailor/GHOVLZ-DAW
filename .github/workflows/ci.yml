@@ -56,6 +56,46 @@ jobs:
           name: windows-warp-frames
           path: shots
 
+  macos:
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install ninja
+      - name: Source gate
+        run: |
+          python3 tools/check_no_juce.py
+          python3 tools/check_no_asio_sdk.py
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Screenshots
+        run: |
+          mkdir -p shots
+          ./build/bin/RELEASE/GHOVLZ\ DAW --screenshot shots --theme ghovlz-gold
+      # Artifact zips drop the executable bit, so the app ships as a tarball.
+      - name: Package
+        run: |
+          pkg="GHOVLZ-DAW-macos-$(uname -m)"
+          mkdir -p "$pkg"
+          cp "build/bin/RELEASE/GHOVLZ DAW" build/bin/RELEASE/GhovlzPluginScan "$pkg/"
+          cp -R assets "$pkg/assets"
+          cp -R "build/VST3/Release/GHOVLZ Test Gain.vst3" "$pkg/"
+          tar -czf "$pkg.tar.gz" "$pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-frames
+          path: shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: GHOVLZ-DAW-macos-*.tar.gz
+
   linux-asan:
     runs-on: ubuntu-latest
     timeout-minutes: 20

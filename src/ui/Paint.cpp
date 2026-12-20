@@ -1,5 +1,6 @@
 #include "ui/Paint.h"
 
+#include "core/Paths.h"
 #include "dsp/Devices.h"
 #include "ui/Widgets.h"
 #include "engine/Engine.h"
@@ -136,7 +137,7 @@ void centered(Canvas& c, const std::string& text, float cx, float y, float size,
 }
 
 const Image& knobFilm() {
-    static Image image = loadImageRgba(std::string(GHOVLZ_ASSETS_DIR) + "/DarkKnob4_Stitched.png");
+    static Image image = loadImageRgba(assetsDir() + "/DarkKnob4_Stitched.png");
     return image;
 }
 

@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
+if(CMAKE_HOST_APPLE)
+    # std::filesystem needs 10.15. 11.0 is the first release on Apple silicon.
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+endif()
 project(GHOVLZ_DAW VERSION 0.1.0 LANGUAGES C CXX)
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -84,6 +91,14 @@ set_source_files_properties("${SDK_ROOT}/public.sdk/source/vst/vstsinglecomponen
 smtg_create_public_sdk_hosting_target()
 if(WIN32)
     target_sources(sdk_hosting PRIVATE "${SDK_ROOT}/public.sdk/source/vst/hosting/module_win32.cpp")
+elseif(APPLE)
+    set(GHOVLZ_VST3_MODULE_MAC "${SDK_ROOT}/public.sdk/source/vst/hosting/module_mac.mm")
+    target_sources(sdk_hosting PRIVATE "${GHOVLZ_VST3_MODULE_MAC}")
+    # module_mac.mm refuses to compile without automatic reference counting.
+    set_source_files_properties("${GHOVLZ_VST3_MODULE_MAC}" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(sdk_hosting PUBLIC "-framework Cocoa")
+    # sdk_common adds threadchecker_mac.mm and systemclipboard_mac.mm on macOS.
+    target_link_libraries(sdk_common PUBLIC "-framework Cocoa")
 else()
     target_sources(sdk_hosting PRIVATE "${SDK_ROOT}/public.sdk/source/vst/hosting/module_linux.cpp")
     target_link_libraries(sdk_hosting PUBLIC dl)
@@ -102,6 +117,7 @@ foreach(cfg DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 add_library(ghovlz_core STATIC
+    src/core/Paths.cpp
     src/core/RtGuard.cpp
     src/dsp/Devices.cpp
     src/io/WavFile.cpp
@@ -115,6 +131,7 @@ add_library(ghovlz_core STATIC
     src/audio/FakeBackend.cpp
     src/audio/AppSettings.cpp)
 target_include_directories(ghovlz_core PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_compile_definitions(ghovlz_core PRIVATE GHOVLZ_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 target_link_libraries(ghovlz_core PUBLIC nlohmann_json::nlohmann_json ${GHOVLZ_VST3_LIBS})
 if(UNIX AND NOT APPLE)
     target_link_libraries(ghovlz_core PUBLIC pthread dl)
@@ -172,7 +189,6 @@ if(UNIX AND NOT APPLE)
     target_link_libraries(GhovlzTests PRIVATE X11)
 endif()
 target_include_directories(GhovlzTests PRIVATE "${stb_SOURCE_DIR}")
-target_compile_definitions(GhovlzTests PRIVATE GHOVLZ_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 add_dependencies(GhovlzTests GhovlzTestGain GhovlzCrash GhovlzTestSynth GhovlzHang GhovlzPluginScan)
 if(UNIX AND GHOVLZ_RT_HOOKS)
     target_sources(GhovlzTests PRIVATE src/core/RtHooks.cpp)
@@ -197,6 +213,10 @@ add_executable(GhovlzDAW
 if(WIN32)
     target_sources(GhovlzDAW PRIVATE src/ui/Direct2DCanvas.cpp src/app/PlatformWin.cpp)
     target_link_libraries(GhovlzDAW PRIVATE d3d11 dxgi d2d1 dwrite windowscodecs ole32 uuid avrt)
+elseif(APPLE)
+    target_sources(GhovlzDAW PRIVATE src/app/PlatformMac.mm)
+    set_source_files_properties(src/app/PlatformMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(GhovlzDAW PRIVATE "-framework Cocoa" "-framework CoreAudio" "-framework AudioToolbox")
 else()
     target_sources(GhovlzDAW PRIVATE src/app/PlatformLinux.cpp)
     find_package(X11 REQUIRED)
@@ -204,7 +224,6 @@ else()
 endif()
 target_include_directories(GhovlzDAW PRIVATE "${miniaudio_SOURCE_DIR}" "${stb_SOURCE_DIR}")
 target_link_libraries(GhovlzDAW PRIVATE ghovlz_core rtmidi)
-target_compile_definitions(GhovlzDAW PRIVATE GHOVLZ_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 if(GHOVLZ_WITH_ASIO)
     if(NOT WIN32)
         message(FATAL_ERROR "GHOVLZ_WITH_ASIO is the Windows ASIO host. Configure it on Windows.")

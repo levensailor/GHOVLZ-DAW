@@ -20,7 +20,8 @@ struct AppHost {
 };
 
 // Opens a window and returns when the user closes it. Linux uses the software
-// canvas and X11. Windows uses Direct2D on D3D11, then WARP, then the software canvas.
+// canvas and X11. macOS uses the software canvas in a Cocoa window. Windows uses
+// Direct2D on D3D11, then WARP, then the software canvas.
 int runWindow(AppHost& host);
 
 } // namespace ghovlz

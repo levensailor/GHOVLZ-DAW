@@ -15,7 +15,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
+#elif !defined(__APPLE__)
 #include <X11/Xlib.h>
 #endif
 
@@ -25,6 +25,7 @@ namespace Vst {
 static constexpr ParamID kGainId = 100;
 
 // HOST-07. Creates a native child (HWND or X11) and paints the gain view into it.
+// macOS has no NSView child yet, so the view reports no supported platform there.
 class GainTick final : public Steinberg::Linux::ITimerHandler {
 public:
     tresult PLUGIN_API queryInterface(const TUID, void** obj) override {
@@ -50,9 +51,13 @@ public:
     tresult PLUGIN_API isPlatformTypeSupported(FIDString type) SMTG_OVERRIDE {
         if (!type)
             return kResultFalse;
+#if defined(__APPLE__)
+        return kResultFalse;
+#else
         if (std::strcmp(type, kPlatformTypeHWND) == 0 || std::strcmp(type, kPlatformTypeX11EmbedWindowID) == 0)
             return kResultTrue;
         return kResultFalse;
+#endif
     }
     tresult PLUGIN_API attached(void* parent, FIDString type) SMTG_OVERRIDE {
         if (!parent || isPlatformTypeSupported(type) != kResultTrue)
@@ -136,6 +141,10 @@ private:
             return false;
         paintNative();
         return true;
+#elif defined(__APPLE__)
+        (void)w;
+        (void)h;
+        return false;
 #else
         display_ = XOpenDisplay(nullptr);
         if (!display_)
@@ -189,6 +198,9 @@ private:
 #if defined(_WIN32)
         if (hwnd_)
             MoveWindow(hwnd_, 0, 0, w, h, TRUE);
+#elif defined(__APPLE__)
+        (void)w;
+        (void)h;
 #else
         if (display_ && child_) {
             XResizeWindow(display_, child_, static_cast<unsigned>(w), static_cast<unsigned>(h));
@@ -250,7 +262,7 @@ private:
             ReleaseDC(hwnd_, hdc);
         }
         InvalidateRect(hwnd_, nullptr, FALSE);
-#else
+#elif !defined(__APPLE__)
         const int w = std::max(1, rect_.getWidth());
         const int h = std::max(1, rect_.getHeight());
         if (!display_ || !child_ || !gc_)
@@ -279,7 +291,7 @@ private:
             DestroyWindow(hwnd_);
             hwnd_ = nullptr;
         }
-#else
+#elif !defined(__APPLE__)
         if (display_) {
             if (gc_)
                 XFreeGC(display_, gc_);
@@ -303,7 +315,7 @@ private:
     bool timerOn_ = false;
 #if defined(_WIN32)
     HWND hwnd_ = nullptr;
-#else
+#elif !defined(__APPLE__)
     Display* display_ = nullptr;
     Window child_ = 0;
     GC gc_ = nullptr;
