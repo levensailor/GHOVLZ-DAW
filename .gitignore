@@ -7,3 +7,4 @@ CMakeUserPresets.json
 .DS_Store
 *.vst3
 !docs/screenshots/**
+.cursor/hooks/state/
