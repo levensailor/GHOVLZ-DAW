@@ -45,3 +45,7 @@ In the pull request description, explain:
 - **How you checked it**: the tests you added, and screenshots from `--screenshot` for UI changes.
 
 CI builds and tests Windows, Linux, and macOS, plus Linux AddressSanitizer and ThreadSanitizer jobs. A pull request is ready to merge when all of them pass.
+
+## 5. Releases
+
+Maintainers release from `main` by pushing a `vX.Y.Z` tag. That publishes a signed, notarized macOS DMG with the newest `CHANGELOG.md` section as its notes. See [BUILDING.md](BUILDING.md#releases).

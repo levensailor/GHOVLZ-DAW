@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.1.0. A new tag is created on the selected commit.
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos-dmg:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      MACOS_ARCHITECTURES: arm64;x86_64
+      KEYCHAIN_NAME: release.keychain-db
+      DEVELOPER_ID_IDENTITY: ${{ secrets.DEVELOPER_ID_IDENTITY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like v1.2.3, got $RELEASE_TAG"; exit 1; }
+      - name: Install dependencies
+        run: brew install ninja
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=$MACOS_ARCHITECTURES"
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Import signing certificate
+        if: env.DEVELOPER_ID_IDENTITY != ''
+        env:
+          CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          DEVELOPER_ID_CA_URL: https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+        run: |
+          keychain="$RUNNER_TEMP/$KEYCHAIN_NAME"
+          keychain_password="$(uuidgen)"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          curl -fsSL "$DEVELOPER_ID_CA_URL" -o "$RUNNER_TEMP/developer-id-ca.cer"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -ut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id-ca.cer" -k "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$keychain"
+      - name: Package, sign and notarize the DMG
+        id: dmg
+        env:
+          REQUIRE_SIGNING: "1"
+          BUILD_NUMBER: ${{ github.run_number }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_NOTARIZATION_PASSWORD: ${{ secrets.APPLE_NOTARIZATION_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: CODESIGN_KEYCHAIN="$RUNNER_TEMP/$KEYCHAIN_NAME" tools/macos/make-dmg.sh "$RELEASE_TAG" build
+      - name: Remove temporary keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/$KEYCHAIN_NAME" 2>/dev/null || true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DMG: ${{ steps.dmg.outputs.dmg }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "Signed and notarized macOS build for Apple silicon and Intel, macOS 11 or newer."
+            echo
+            echo "Open the DMG and drag **GHOVLZ DAW** to Applications. macOS asks for microphone access on first launch because the audio device opens duplex."
+            echo
+            awk '/^## /{n++} n==1' CHANGELOG.md
+          } > "$notes"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$DMG" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$DMG" --target "$GITHUB_SHA" --title "GHOVLZ! DAW $RELEASE_TAG" --notes-file "$notes"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: ${{ steps.dmg.outputs.dmg }}

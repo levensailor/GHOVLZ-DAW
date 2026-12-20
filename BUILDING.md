@@ -156,6 +156,30 @@ cd GHOVLZ-DAW-macos-arm64
 
 The binary is ad hoc signed, not notarized. `gh` does not quarantine what it downloads. If you download the artifact through a browser instead, run `xattr -dr com.apple.quarantine GHOVLZ-DAW-macos-arm64` before launching.
 
+## Releases
+
+Pushing a tag such as `v0.2.0` runs `.github/workflows/release.yml` on a GitHub macOS runner. It builds a universal (`arm64;x86_64`) Release tree, runs the tests, packages `GHOVLZ DAW.app`, signs it with the Developer ID certificate and the hardened runtime, notarizes and staples both the app and the DMG, and publishes `GHOVLZ-DAW-<version>.dmg` on the Releases page. The release notes are the newest section of `CHANGELOG.md`.
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+To release a commit without pushing a tag, run `gh workflow run release.yml -f tag=v0.2.0`. The workflow creates the tag on that commit.
+
+The app bundle holds the executable and `GhovlzPluginScan` in `Contents/MacOS`, the `assets` folder in `Contents/Resources`, and the test gain plug-in in `Contents/PlugIns`. Its entitlements (`tools/macos/GHOVLZ-DAW.entitlements`) allow audio input and turn off library validation so third-party VST3 plug-ins load. The bundle id is `com.levensailor.ghovlz-daw`.
+
+The workflow reads these repository secrets. A release fails rather than publishing an unsigned DMG if any are missing.
+
+| Secret | Value |
+| --- | --- |
+| `DEVELOPER_ID_IDENTITY` | Name or team id that matches the "Developer ID Application" certificate |
+| `DEVELOPER_ID_CERT_P12` | `base64 -i cert.p12` of that certificate and its private key |
+| `DEVELOPER_ID_CERT_PASSWORD` | The `.p12` export password |
+| `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD`, `APPLE_TEAM_ID` | Apple ID, an app-specific password, and the team id, for `notarytool` |
+
+`tools/macos/make-dmg.sh <version> build` packages a local Release build the same way. Without the signing variables it makes an ad hoc signed DMG that is not notarized.
+
 ## ASIO
 
 The Steinberg ASIO SDK is not in this repository. Its terms do not allow us to commit the headers, the sources, or a vendored copy. CMake downloads `ASIO-SDK_2.3.4_2025-10-15.zip` into the `build` directory when you configure on Windows. `GHOVLZ_WITH_ASIO` defaults to ON on Windows and OFF everywhere else. The download stays in the build tree.

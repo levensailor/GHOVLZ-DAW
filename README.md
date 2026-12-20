@@ -17,9 +17,13 @@ A C++20 digital audio workstation with no JUCE dependency. It has a transport, a
 
 Drawing goes through a small `Canvas` interface, so one paint function serves every platform. Plug-in hosting talks to the Steinberg VST3 SDK 3.8.1 directly. The ASIO SDK is downloaded into the build tree on Windows and is never committed.
 
+## Download
+
+The signed and notarized macOS DMG (Apple silicon and Intel, macOS 11+) is on the [Releases page](https://github.com/levensailor/GHOVLZ-DAW/releases/latest). Open it and drag **GHOVLZ DAW** to Applications. No account or login is needed.
+
 ## Build and deploy
 
-There is nothing to deploy to a server. The app runs locally and needs no login. Every push to `main` builds and tests all three platforms on GitHub Actions.
+There is nothing to deploy to a server. The app runs locally and needs no login. Every push to `main` builds and tests all three platforms on GitHub Actions. Pushing a `vX.Y.Z` tag publishes a signed DMG to Releases; see [BUILDING.md](BUILDING.md#releases).
 
 Full steps for each platform, including Visual Studio, are in [BUILDING.md](BUILDING.md). The short version on macOS or Linux:
 
@@ -52,6 +56,7 @@ CI publishes these artifacts on each run of the [CI workflow](https://github.com
 
 | Artifact | Contents |
 | --- | --- |
+| [Release](https://github.com/levensailor/GHOVLZ-DAW/releases) `GHOVLZ-DAW-<version>.dmg` | Signed, notarized, universal macOS app, from the [Release workflow](https://github.com/levensailor/GHOVLZ-DAW/actions/workflows/release.yml) |
 | `macos-app` | `GHOVLZ-DAW-macos-arm64.tar.gz`: the app, its assets, the plug-in scanner, and the test gain plug-in |
 | `macos-frames` | Screenshots of every view from the macOS build |
 | `linux-frames` | Screenshots of every view from the Linux build |
