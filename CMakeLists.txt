@@ -44,8 +44,7 @@ endif()
 
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG 9600522de53973336fa033a289858a4354cbb04c
-    GIT_SHALLOW TRUE)
+    GIT_TAG 9600522de53973336fa033a289858a4354cbb04c)
 FetchContent_GetProperties(stb)
 if(NOT stb_POPULATED)
     FetchContent_Populate(stb)
