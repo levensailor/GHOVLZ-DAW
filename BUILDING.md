@@ -23,11 +23,11 @@ cl
 ## Clone
 
 ```bat
-git clone https://github.com/decksounds13/GHOVLZ-DAW.git
+git clone https://github.com/levensailor/GHOVLZ-DAW.git
 cd GHOVLZ-DAW
 ```
 
-Use the real repository URL if it differs. The steps after the clone are the same.
+This is a fork of [decksounds13/GHOVLZ-DAW](https://github.com/decksounds13/GHOVLZ-DAW). The steps after the clone are the same for either repository.
 
 ## Configure
 
@@ -110,6 +110,51 @@ Screenshots of every main view. Linux writes the software canvas. On Windows the
 ```bash
 "./build/bin/RELEASE/GHOVLZ DAW" --screenshot docs/screenshots
 ```
+
+## macOS
+
+macOS 11 or newer, on Apple silicon or Intel. The window is Cocoa and draws the same software canvas as Linux, scaled to fit the window. Audio is CoreAudio through miniaudio, MIDI is CoreMIDI through RtMidi, and VST3 bundles load through the SDK's macOS module loader.
+
+Install the Xcode command line tools, CMake, and Ninja:
+
+```bash
+xcode-select --install
+brew install cmake ninja
+```
+
+Configure, build, and test from the repository root:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Run it:
+
+```bash
+"./build/bin/RELEASE/GHOVLZ DAW"
+```
+
+The audio device opens duplex, so macOS asks for microphone access the first time, on behalf of the terminal you launched from. If you decline, playback still works and recorded takes are silent.
+
+Keys: Space plays and stops, 1 to 8 switch views, Cmd+Z undoes, Shift+Cmd+Z redoes, and Esc or Cmd+Q quits.
+
+The test plug-ins are bundles under `build/VST3/Release/`. Plug-in editors (`NSView`) are not embedded on macOS yet, so the plug-in page shows the host's parameter list, and the HOST-07 editor test is skipped on macOS.
+
+### Run a CI build without compiling
+
+Every push to `main` builds `GHOVLZ-DAW-macos-arm64.tar.gz` in the `macos-app` artifact. It holds the app, its `assets` folder, the plug-in scanner, and the test gain plug-in. With the GitHub CLI:
+
+```bash
+run=$(gh run list --repo levensailor/GHOVLZ-DAW --workflow CI --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run download "$run" --repo levensailor/GHOVLZ-DAW --name macos-app
+tar -xzf GHOVLZ-DAW-macos-arm64.tar.gz
+cd GHOVLZ-DAW-macos-arm64
+"./GHOVLZ DAW"
+```
+
+The binary is ad hoc signed, not notarized. `gh` does not quarantine what it downloads. If you download the artifact through a browser instead, run `xattr -dr com.apple.quarantine GHOVLZ-DAW-macos-arm64` before launching.
 
 ## ASIO
 

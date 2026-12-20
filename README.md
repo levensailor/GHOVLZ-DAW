@@ -1,43 +1,69 @@
 # GHOVLZ! DAW
 
-Decksounds GHOVLZ digital audio workstation. Version 0.1 is an internal C++20 build with no JUCE dependency.
+A C++20 digital audio workstation with no JUCE dependency. It has a transport, arrangement and session views, a mixer, native devices, VST3 hosting, and project folders. It builds on Windows, Linux, and macOS from one CMake tree.
 
-Windows is the primary target. The UI renderer is Direct2D on a D3D11 device, with DirectWrite for text and a fallback to the WARP software device when no GPU is available. Drawing goes through a small canvas interface, so another backend can be added later. Linux uses that same interface with a software rasterizer so the app can be built, tested, and screenshotted without a GPU.
+## Author
 
-Audio I/O is WASAPI on Windows and ALSA on Linux, through miniaudio. Plugin hosting talks to the Steinberg VST3 SDK 3.8.1 directly. The optional ASIO SDK is not fetched and is not linked.
+- Jeff Levensailor ([@levensailor](https://github.com/levensailor)) maintains this fork.
+- The original GHOVLZ! DAW is by Decksounds ([decksounds13/GHOVLZ-DAW](https://github.com/decksounds13/GHOVLZ-DAW)).
 
-## Build
+## Platforms
 
-Exact clone, configure, and Visual Studio steps are in [BUILDING.md](BUILDING.md).
+| Platform | Window and renderer | Audio | MIDI |
+| --- | --- | --- | --- |
+| Windows | Win32, Direct2D on D3D11, then WARP, then the software canvas | WASAPI through miniaudio, optional ASIO | RtMidi (WinMM) |
+| Linux | X11, software canvas | ALSA through miniaudio | RtMidi (ALSA) |
+| macOS 11+ | Cocoa, software canvas | CoreAudio through miniaudio | RtMidi (CoreMIDI) |
 
-Linux, from a clean tree:
+Drawing goes through a small `Canvas` interface, so one paint function serves every platform. Plug-in hosting talks to the Steinberg VST3 SDK 3.8.1 directly. The ASIO SDK is downloaded into the build tree on Windows and is never committed.
+
+## Build and deploy
+
+There is nothing to deploy to a server. The app runs locally and needs no login. Every push to `main` builds and tests all three platforms on GitHub Actions.
+
+Full steps for each platform, including Visual Studio, are in [BUILDING.md](BUILDING.md). The short version on macOS or Linux:
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
+"./build/bin/RELEASE/GHOVLZ DAW"
 ```
 
-The app binary is `build/bin/RELEASE/GHOVLZ DAW`. On Windows the same target is `build\bin\RELEASE\GHOVLZ DAW.exe`.
+On Windows the app is `build\bin\RELEASE\GHOVLZ DAW.exe`.
 
-```bash
-"./build/bin/RELEASE/GHOVLZ DAW" --screenshot docs/screenshots
-```
+`--screenshot <dir>` paints every view to PNG and exits, which is how CI checks the UI without a display.
 
-## What v0.1 runs
+## Built assets
+
+CI publishes these artifacts on each run of the [CI workflow](https://github.com/levensailor/GHOVLZ-DAW/actions/workflows/ci.yml):
+
+| Artifact | Contents |
+| --- | --- |
+| `macos-app` | `GHOVLZ-DAW-macos-arm64.tar.gz`: the app, its assets, the plug-in scanner, and the test gain plug-in |
+| `macos-frames` | Screenshots of every view from the macOS build |
+| `linux-frames` | Screenshots of every view from the Linux build |
+| `windows-warp-frames` | Screenshots of every view rendered through Direct2D WARP |
+
+[BUILDING.md](BUILDING.md#run-a-ci-build-without-compiling) shows how to download and run the macOS build with the GitHub CLI.
+
+## What runs today
 
 - Transport, tempo, time signature, metronome, loop, locators
 - Audio, MIDI, return, and master tracks, pre/post sends, plugin delay compensation
 - Arrangement clips, session scenes, performance pads, mixer, device chain, piano roll, browser
+- Undo and redo for project edits
 - Native devices ported from the GHOVLZ EQ / DYN / analyzer work: EQ Eight, multiband dynamics, compressor, limiter, gate, saturator, filter, delay, reverb, chorus, flanger, phaser, utility, analyzer, wavetable, sampler, drum rack
 - VST3 scan in a separate process, a blacklist, and in-process hosting of a plugin that loads
 - Project folders (`project.json` plus 24-bit WAV). See [docs/PROJECT_FORMAT.md](docs/PROJECT_FORMAT.md)
 - Offline WAV render
+- Themes, including seeded themes from `--theme <seed>`
 
-## Notes for the next JUCE-free apps
+## Documentation
 
-[docs/JUCE_PORTING_NOTES.md](docs/JUCE_PORTING_NOTES.md) is the running guide: what replaced each JUCE facility, the licenses, the DSP and UI recipes, and what is worth sharing as `ghovlz-core` / `ghovlz-ui`.
-
-Screenshots and a concept comparison are in [docs/SCREENSHOT_AUDIT.md](docs/SCREENSHOT_AUDIT.md).
-
-Third-party notices are in [third_party/NOTICE.md](third_party/NOTICE.md).
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to propose a change
+- [CHANGELOG.md](CHANGELOG.md): features by date
+- [docs/JUCE_PORTING_NOTES.md](docs/JUCE_PORTING_NOTES.md): what replaced each JUCE facility, the licenses, and the DSP and UI recipes
+- [docs/AUDIO_DEVICE.md](docs/AUDIO_DEVICE.md): audio settings and device fallback
+- [docs/SCREENSHOT_AUDIT.md](docs/SCREENSHOT_AUDIT.md): screenshots and a concept comparison
+- [third_party/NOTICE.md](third_party/NOTICE.md): third-party notices
