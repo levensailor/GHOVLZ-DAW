@@ -117,6 +117,7 @@ foreach(cfg DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 add_library(ghovlz_core STATIC
+    src/core/Log.cpp
     src/core/Paths.cpp
     src/core/RtGuard.cpp
     src/dsp/Devices.cpp
@@ -179,7 +180,7 @@ if(GHOVLZ_RT_ABORT)
     add_compile_definitions(GHOVLZ_RT_ABORT)
 endif()
 
-add_executable(GhovlzTests tests/Tests.cpp tests/ThemeTests.cpp tests/Pass3Tests.cpp tests/EditTests.cpp src/ui/Paint.cpp src/ui/Widgets.cpp src/ui/SoftwareCanvas.cpp src/ui/Renderer.cpp)
+add_executable(GhovlzTests tests/Tests.cpp tests/ThemeTests.cpp tests/Pass3Tests.cpp tests/EditTests.cpp tests/LogTests.cpp src/ui/Paint.cpp src/ui/Widgets.cpp src/ui/SoftwareCanvas.cpp src/ui/Renderer.cpp)
 target_link_libraries(GhovlzTests PRIVATE ghovlz_core Catch2::Catch2WithMain)
 if(WIN32)
     target_sources(GhovlzTests PRIVATE src/ui/Direct2DCanvas.cpp)

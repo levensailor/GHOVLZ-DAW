@@ -2,6 +2,7 @@
 
 #include "audio/AppSettings.h"
 #include "audio/AudioIO.h"
+#include "core/Log.h"
 #include "midi/MidiIO.h"
 #include "ui/Canvas.h"
 
@@ -125,10 +126,13 @@ void refresh(MacWindowState& state) {
             state.reopenAt = now + std::chrono::milliseconds(recoverBackoffMs(state.reopenAttempt));
         } else if (now >= state.reopenAt) {
             state.reopenPending = false;
-            if (state.audio.recover())
+            if (state.audio.recover()) {
+                GHOVLZ_LOG_INFO("audio device reopened on " << state.audio.backendName());
                 state.reopenAttempt = 0;
-            else
+            } else {
+                GHOVLZ_LOG_WARN("audio device reopen attempt " << state.reopenAttempt << " failed");
                 ++state.reopenAttempt;
+            }
             host.frame.audioBackend = state.audio.backendName();
         }
     }
@@ -315,8 +319,13 @@ int runWindow(AppHost& host) {
         host.frame.prefRate = opened.used.sampleRate;
         host.frame.prefFrames = opened.used.frames;
         host.frame.prefMessage = opened.message;
+        GHOVLZ_LOG_INFO("audio " << state.audio.backendName() << " at " << opened.used.sampleRate << " Hz, "
+                                 << opened.used.frames << " frames");
+        if (!opened.message.empty())
+            GHOVLZ_LOG_WARN(opened.message);
         state.midi.open();
         host.frame.midiPort = state.midi.portName();
+        GHOVLZ_LOG_INFO("midi " << (state.midi.portName().empty() ? "no input port" : state.midi.portName()));
         host.frame.backend = "CPU";
         state.canvas = makeSoftwareCanvas(kCanvasWidth, kCanvasHeight);
 
@@ -341,6 +350,7 @@ int runWindow(AppHost& host) {
             }
         }
 
+        GHOVLZ_LOG_INFO("window closed");
         window.delegate = nil;
         NSApp.delegate = nil;
         [window close];

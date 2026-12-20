@@ -2,6 +2,7 @@
 
 #include "audio/AppSettings.h"
 #include "audio/AudioIO.h"
+#include "core/Log.h"
 #include "midi/MidiIO.h"
 #include "ui/Canvas.h"
 
@@ -11,7 +12,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <iostream>
 #include <thread>
 #include <vector>
 
@@ -53,7 +53,7 @@ void blit(Display* dpy, Window win, GC gc, const uint8_t* rgba, int w, int h) {
 int runWindow(AppHost& host) {
     Display* dpy = XOpenDisplay(nullptr);
     if (!dpy) {
-        std::cerr << "GHOVLZ DAW: no X display\n";
+        GHOVLZ_LOG_ERROR("no X display");
         return 1;
     }
     const int w = 1680;
@@ -74,10 +74,15 @@ int runWindow(AppHost& host) {
     host.frame.prefRate = opened.used.sampleRate;
     host.frame.prefFrames = opened.used.frames;
     host.frame.prefMessage = opened.message;
+    GHOVLZ_LOG_INFO("audio " << audio.backendName() << " at " << opened.used.sampleRate << " Hz, " << opened.used.frames
+                             << " frames");
+    if (!opened.message.empty())
+        GHOVLZ_LOG_WARN(opened.message);
     int reopenAttempt = 0;
     MidiIO midi;
     midi.open();
     host.frame.midiPort = midi.portName();
+    GHOVLZ_LOG_INFO("midi " << (midi.portName().empty() ? "no input port" : midi.portName()));
     host.frame.backend = "CPU";
 
     auto canvas = makeSoftwareCanvas(w, h);
@@ -156,10 +161,13 @@ int runWindow(AppHost& host) {
         }
         if (audio.wantsReopen()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(recoverBackoffMs(reopenAttempt)));
-            if (audio.recover())
+            if (audio.recover()) {
+                GHOVLZ_LOG_INFO("audio device reopened on " << audio.backendName());
                 reopenAttempt = 0;
-            else
+            } else {
+                GHOVLZ_LOG_WARN("audio device reopen attempt " << reopenAttempt << " failed");
                 ++reopenAttempt;
+            }
             host.frame.audioBackend = audio.backendName();
         }
         midi.poll();

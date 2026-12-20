@@ -1,5 +1,6 @@
 #include "app/Platform.h"
 #include "audio/AudioIO.h"
+#include "core/Log.h"
 #include "core/Paths.h"
 #include "engine/Engine.h"
 #include "host/PluginHost.h"
@@ -82,6 +83,11 @@ int main(int argc, char** argv) {
         }
     }
 
+    ghovlz::LogConfig logConfig;
+    logConfig.file = ghovlz::defaultLogPath();
+    ghovlz::logInit(logConfig);
+    GHOVLZ_LOG_INFO("GHOVLZ DAW starting, log file " << logConfig.file);
+
     auto project = std::make_shared<ghovlz::Project>(ghovlz::Project::makeShowcase());
     ghovlz::Engine engine;
     auto hostPlugins = std::make_shared<ghovlz::PluginHost>();
@@ -102,13 +108,13 @@ int main(int argc, char** argv) {
     if (!themeArg.empty()) {
         if (const ghovlz::Theme* builtin = ghovlz::Theme::findBuiltin(themeArg)) {
             themes.set(*builtin, ghovlz::ThemeCommit::Commit);
-            std::cout << "theme builtin " << builtin->id << "\n";
+            GHOVLZ_LOG_INFO("theme builtin " << builtin->id);
         } else if (fs::exists(themeArg)) {
             themes.set(ghovlz::Theme::loadFile(themeArg), ghovlz::ThemeCommit::Commit);
-            std::cout << "theme file " << themes.current().id << "\n";
+            GHOVLZ_LOG_INFO("theme file " << themes.current().id);
         } else {
             themes.set(ghovlz::Theme::fromSeed(themeArg), ghovlz::ThemeCommit::Commit);
-            std::cout << "theme seed " << themeArg << "\n";
+            GHOVLZ_LOG_INFO("theme seed " << themeArg);
         }
     }
 
@@ -129,6 +135,9 @@ int main(int argc, char** argv) {
         if (plugin) {
             frame.pluginLoaded = true;
             frame.pluginGain = plugin->get("Gain");
+            GHOVLZ_LOG_INFO("loaded test plug-in " << bundle.string());
+        } else {
+            GHOVLZ_LOG_WARN("test plug-in " << bundle.string() << " did not load: " << error);
         }
     }
 
@@ -141,12 +150,12 @@ int main(int argc, char** argv) {
         desc.preference = forceWarp ? ghovlz::RendererPreference::Warp : ghovlz::RendererPreference::Auto;
         auto canvas = ghovlz::openRenderer(desc);
         if (!canvas) {
-            std::cerr << "renderer failed to open\n";
+            GHOVLZ_LOG_ERROR("renderer failed to open");
             return 1;
         }
         frame.backend = canvas->backendName();
         if (forceWarp && std::string(frame.backend) != "WARP") {
-            std::cerr << "force-warp opened " << frame.backend << "\n";
+            GHOVLZ_LOG_ERROR("force-warp opened " << frame.backend);
             return 1;
         }
         const ghovlz::View views[] = {ghovlz::View::Arrangement, ghovlz::View::Session, ghovlz::View::Perform,
@@ -165,10 +174,10 @@ int main(int argc, char** argv) {
             paint();
             const fs::path out = fs::path(shotDir) / names[i];
             if (!canvas->savePng(out.string())) {
-                std::cerr << "failed to write " << out << "\n";
+                GHOVLZ_LOG_ERROR("failed to write " << out.string());
                 return 1;
             }
-            std::cout << "wrote " << out << "\n";
+            GHOVLZ_LOG_INFO("wrote " << out.string());
         }
         frame.view = ghovlz::View::Arrangement;
         const auto t0 = std::chrono::steady_clock::now();
@@ -198,11 +207,11 @@ int main(int argc, char** argv) {
             const double lostMs = std::chrono::duration<double, std::milli>(lost1 - lost0).count();
             bench << "device-lost ms " << lostMs << "\n";
             bench << "device-lost backend " << frame.backend << "\n";
-            std::cout << "device-lost ms " << lostMs << "\n";
+            GHOVLZ_LOG_INFO("device-lost ms " << lostMs);
             if (lostMs >= 1000.0)
                 return 1;
         }
-        std::cout << "frame ms cold " << cold << " warm " << warm << "\n";
+        GHOVLZ_LOG_INFO("frame ms cold " << cold << " warm " << warm);
         return 0;
     }
 

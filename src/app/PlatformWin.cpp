@@ -1,6 +1,7 @@
 #include "app/Platform.h"
 
 #include "audio/AudioIO.h"
+#include "core/Log.h"
 #include "midi/MidiIO.h"
 #include "ui/Canvas.h"
 #include "ui/Direct2DCanvas.h"
@@ -200,9 +201,15 @@ int runWindow(AppHost& host) {
     state.direct2d = state.canvas && std::string(state.canvas->backendName()) != "CPU";
     if (!state.canvas)
         state.canvas = makeSoftwareCanvas(state.width, state.height);
-    if (state.audio.open(host.engine, 48000))
+    GHOVLZ_LOG_INFO("renderer " << state.canvas->backendName());
+    if (state.audio.open(host.engine, 48000)) {
         host.frame.audioBackend = state.audio.backendName();
+        GHOVLZ_LOG_INFO("audio " << state.audio.backendName());
+    } else {
+        GHOVLZ_LOG_WARN("audio device did not open");
+    }
     state.midi.open();
+    GHOVLZ_LOG_INFO("midi " << (state.midi.portName().empty() ? "no input port" : state.midi.portName()));
 
     MSG msg{};
     while (!state.quit) {

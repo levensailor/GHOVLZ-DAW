@@ -34,6 +34,18 @@ On Windows the app is `build\bin\RELEASE\GHOVLZ DAW.exe`.
 
 `--screenshot <dir>` paints every view to PNG and exits, which is how CI checks the UI without a display.
 
+## Logs
+
+The app logs to the console and to a per-user file. The file rotates at 1 MB and keeps three backups (`ghovlz.log.1` to `ghovlz.log.3`).
+
+| Platform | Log file |
+| --- | --- |
+| Windows | `%USERPROFILE%\AppData\Roaming\GHOVLZ\logs\ghovlz.log` |
+| macOS | `~/Library/Logs/GHOVLZ/ghovlz.log` (also visible in Console.app) |
+| Linux | `~/.config/ghovlz/logs/ghovlz.log` |
+
+Each line reads `2026-12-20 08:46:23.000 EST INFO main.cpp:92 main() message`: a US Eastern timestamp, the level, the source file and line, and the function. The audio thread never logs. `GHOVLZ_LOG_INFO`, `GHOVLZ_LOG_WARN`, and `GHOVLZ_LOG_ERROR` in `src/core/Log.h` drop the message when called from the audio callback.
+
 ## Built assets
 
 CI publishes these artifacts on each run of the [CI workflow](https://github.com/levensailor/GHOVLZ-DAW/actions/workflows/ci.yml):
